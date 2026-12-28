@@ -60,9 +60,12 @@ impl Server {
         );
         add(
             "OPS/one 1.xhtml",
-            r#"<html><head><title>第一章</title></head><body><p id="top">沙<em>漠</em></p><img src="/image.png"/><a href="https://example.org/">外链</a></body></html>"#,
+            r#"<html><head><title>第一章</title></head><body><p id="top">沙<em>漠</em>蘇秦</p><img src="/image.png"/><a href="https://example.org/">外链</a></body></html>"#,
         );
-        add("OPS/two.xhtml", "<html><body>第二章</body></html>");
+        add(
+            "OPS/two.xhtml",
+            r#"<html xmlns="http://www.w3.org/1999/xhtml"><head><style><![CDATA[.box{display:flex}]]></style></head><body><div class="box">第二章</div></body></html>"#,
+        );
         add("image.png", "abcdef");
         add("a.css", "p{background:url('/image.png')}");
         zip.finish().unwrap();
@@ -158,4 +161,42 @@ fn ncx_and_idle_shutdown() {
     }
     std::thread::sleep(Duration::from_millis(950));
     assert!(server.0.try_wait().unwrap().unwrap().success());
+}
+
+#[test]
+fn preserve_xhtml_and_match_chinese_variants() {
+    let server = Server::start(false, &["--auto-close"]);
+    let home = server.get("/");
+    assert_eq!(home.matches("<summary ").count(), 2);
+    assert!(home.find("张三").unwrap() < home.find("<details ").unwrap());
+    for key in ["苏秦", "蘇秦"] {
+        let encoded = url::form_urlencoded::byte_serialize(key.as_bytes()).collect::<String>();
+        assert!(
+            server
+                .get(&format!("/search?key={encoded}"))
+                .contains("第一章")
+        );
+    }
+    let page = server.get("/book/OPS/two.xhtml");
+    let (headers, body) = page.split_once("\r\n\r\n").unwrap();
+    assert!(
+        headers.contains("application/xhtml+xml") && headers.contains("content-security-policy")
+    );
+    let doc = roxmltree::Document::parse(body).unwrap();
+    assert_eq!(
+        doc.descendants().filter(|e| e.has_tag_name("hr")).count(),
+        2
+    );
+    assert!(body.contains("margin:2em") && body.contains("webepub-activity"));
+    assert!(body.contains("<![CDATA[.box{display:flex}]]>"));
+}
+
+#[test]
+fn remote_opt_in() {
+    let server = Server::start(false, &["--allow-remote"]);
+    assert!(
+        !server
+            .get("/book/OPS/two.xhtml")
+            .contains("content-security-policy")
+    );
 }

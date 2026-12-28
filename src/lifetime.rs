@@ -58,11 +58,9 @@ impl Activity {
         let Some(limit) = self.timeout else {
             return String::new();
         };
-        if !response
-            .headers()
-            .get(CONTENT_TYPE)
-            .is_some_and(|v| v == "text/html; charset=utf-8")
-        {
+        if !response.headers().get(CONTENT_TYPE).is_some_and(|v| {
+            v == "text/html; charset=utf-8" || v == "application/xhtml+xml; charset=utf-8"
+        }) {
             return String::new();
         }
         let id = Uuid::new_v4().simple().to_string();
@@ -72,7 +70,7 @@ impl Activity {
             .expect("in-memory HTML");
         let html = std::str::from_utf8(&bytes).expect("UTF-8 HTML");
         let script = format!(
-            r#"<script data-webepub id="webepub-activity" nonce="{id}">
+            r#"<script data-webepub="" id="webepub-activity" nonce="{id}">
 setInterval(() => fetch('/_alive'), {interval});
 addEventListener('pagehide', event => {{
     if (!event.persisted) navigator.sendBeacon('/_leave/{id}');

@@ -3,6 +3,7 @@ use crate::{
     zh::*,
 };
 use anyhow::Result;
+use ferrous_opencc::{OpenCC, config::BuiltinConfig};
 use html_escape::encode_double_quoted_attribute as esc;
 use lol_html::{Settings, element, html_content::ContentType, rewrite_str};
 use regex::Regex;
@@ -37,14 +38,14 @@ fn header(print: bool, key: &str) -> String {
         String::new()
     };
     format!(
-        r#"<header id="webepub-header">{home} {print}
-    <form action="/search" role="search"><input type="search" name="key" aria-label="{SEARCH}" value="{}" required> <button>{SEARCH}</button></form></header>"#,
+        r#"<header id="webepub-header" style="display:flex;align-items:center;gap:1em;flex-wrap:wrap">{home} {print}
+    <form style="margin:0 0 0 auto" action="/search" role="search"><input type="search" name="key" aria-label="{SEARCH}" value="{}" required="required" /> <button>{SEARCH}</button></form></header>"#,
         esc(key)
     )
 }
 fn page(title: &str, key: &str, body: &str) -> String {
     ui(&format!(
-        r#"<!doctype html><html lang="{LANG}"><head><meta charset="utf-8"><title>{}</title></head><body>{}<main><h1>{}</h1>{body}</main></body></html>"#,
+        r#"<!doctype html><html lang="{LANG}"><head><meta charset="utf-8"><title>{}</title></head><body style="margin:2em">{}<main><h1>{}</h1>{body}</main></body></html>"#,
         esc(title),
         header(false, key),
         esc(title)
@@ -57,14 +58,19 @@ pub fn index(book: &Book) -> Result<String> {
         .find(|(k, _)| k == "title")
         .map(|(_, v)| v.as_str())
         .unwrap_or("EPUB");
-    let mut body = format!(
-        "<p>{}</p><h2>{META}</h2><dl>",
-        link(&href(&book.spine[0], "")?, START)
-    );
+    let mut body = String::new();
+    let mut fields = String::new();
     for (k, v) in &book.metadata {
-        body += &format!("<dt>{}</dt><dd>{}</dd>", esc(field(k)), esc(v));
+        match k.as_str() {
+            "title" if v == title => (),
+            "creator" => body += &format!("<p>{}：{}</p>", field(k), esc(v)),
+            _ => fields += &format!("<dt>{}</dt><dd>{}</dd>", esc(field(k)), esc(v)),
+        }
     }
-    body += &format!("</dl><h2>{TOC}</h2><ol>");
+    let start = link(&href(&book.spine[0], "")?, START);
+    body += &format!(
+        "<p>{start}</p><details><summary>{META}</summary><dl>{fields}</dl></details><details><summary>{TOC}</summary><ol>"
+    );
     for item in &book.toc {
         body += &format!(
             r#"<li style="margin-inline-start:{}em">{}</li>"#,
@@ -72,7 +78,18 @@ pub fn index(book: &Book) -> Result<String> {
             link(&item.href, &item.name)
         );
     }
-    Ok(page(title, "", &format!("{body}</ol><p>{ABOUT}</p>")))
+    Ok(page(
+        title,
+        "",
+        &format!("{body}</ol></details><p>{ABOUT}</p>"),
+    ))
+}
+
+fn normalize(text: &str) -> String {
+    static CONVERTER: LazyLock<OpenCC> = LazyLock::new(|| {
+        OpenCC::from_config(BuiltinConfig::T2s).expect("embedded OpenCC dictionary")
+    });
+    CONVERTER.convert(text).to_lowercase()
 }
 
 pub struct Chapter {
@@ -110,8 +127,8 @@ pub fn chapters(book: &Book) -> Result<Vec<Chapter>> {
             .collect::<String>();
         chapters.push(Chapter {
             path: href(path, "")?,
+            text: normalize(&format!("{name}\n{text}")),
             title: name,
-            text,
         });
     }
     Ok(chapters)
@@ -121,11 +138,9 @@ pub fn search(chapters: &[Chapter], key: &str) -> String {
     if key.trim().is_empty() {
         return page(SEARCH, key, EMPTY);
     }
-    let needle = key.trim().to_lowercase();
+    let needle = normalize(key.trim());
     for chapter in chapters {
-        if chapter.text.to_lowercase().contains(&needle)
-            || chapter.title.to_lowercase().contains(&needle)
-        {
+        if chapter.text.contains(&needle) {
             results += &format!("<li>{}</li>", link(&chapter.path, &chapter.title));
         }
     }
@@ -198,14 +213,16 @@ pub fn document(book: &Book, path: &str, print: bool) -> Result<String> {
             );
         }
     }
-    let top = ui(&header(true, ""));
+    let top = ui(&format!("{}<hr />", header(true, "")));
     let bottom = ui(&format!(
-        r#"<nav id="webepub-navigation" style="display:flex">{links}</nav>"#
+        r#"<hr /><nav id="webepub-navigation" style="display:flex">{links}</nav>"#
     ));
     Ok(rewrite_str(
         &source,
         Settings {
             element_content_handlers: vec![element!("body", |el| {
+                let style = el.get_attribute("style").unwrap_or_default();
+                el.set_attribute("style", &format!("{style};margin:2em"))?;
                 el.prepend(&top, ContentType::Html);
                 el.append(&bottom, ContentType::Html);
                 Ok(())

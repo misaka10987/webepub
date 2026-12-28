@@ -21,6 +21,9 @@ struct Args {
     /// 使用 xdg-open 打开浏览器
     #[arg(long)]
     browser: bool,
+    /// 允许书内脚本和远程资源，仅用于可信书籍
+    #[arg(long)]
+    allow_remote: bool,
     /// 空闲超时后退出
     #[arg(long)]
     auto_close: bool,
@@ -36,7 +39,11 @@ async fn main() -> Result<()> {
         .init();
     let args = Args::parse();
     let book = book::Book::open(&args.file)?;
-    let (app, shutdown) = server::router(book, args.auto_close.then_some(args.auto_close_timeout))?;
+    let (app, shutdown) = server::router(
+        book,
+        args.allow_remote,
+        args.auto_close.then_some(args.auto_close_timeout),
+    )?;
     let listener = TcpListener::bind(args.listen).await?;
     let url = format!("http://{}/", listener.local_addr()?);
     info!("Serving {url}");

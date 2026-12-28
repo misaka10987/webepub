@@ -21,7 +21,11 @@ struct Reader {
 }
 type Shared = Arc<Reader>;
 
-pub fn router(book: Book, timeout: Option<Duration>) -> Result<(Router, impl Future<Output = ()>)> {
+pub fn router(
+    book: Book,
+    allow_remote: bool,
+    timeout: Option<Duration>,
+) -> Result<(Router, impl Future<Output = ()>)> {
     let reader = Arc::new(Reader {
         index: view::index(&book)?,
         chapters: view::chapters(&book)?,
@@ -39,7 +43,10 @@ pub fn router(book: Book, timeout: Option<Duration>) -> Result<(Router, impl Fut
         .route("/_leave/{id}", axum::routing::post(leave))
         .layer(axum::Extension(activity.clone()))
         .with_state(reader)
-        .layer(middleware::from_fn_with_state(activity.clone(), secure));
+        .layer(middleware::from_fn_with_state(
+            (activity.clone(), allow_remote),
+            secure,
+        ));
     Ok((app, activity.shutdown()))
 }
 
@@ -51,7 +58,11 @@ async fn leave(
     StatusCode::NO_CONTENT
 }
 
-async fn secure(State(activity): State<Activity>, req: Request, next: Next) -> Response {
+async fn secure(
+    State((activity, allow_remote)): State<(Activity, bool)>,
+    req: Request,
+    next: Next,
+) -> Response {
     activity.request();
     let mut response = next.run(req).await;
     let script = activity.track(&mut response).await;
@@ -61,7 +72,9 @@ async fn secure(State(activity): State<Activity>, req: Request, next: Next) -> R
         base-uri 'self'; frame-ancestors 'none'; {script}"
     );
     let h = response.headers_mut();
-    h.insert(CONTENT_SECURITY_POLICY, policy.parse().unwrap());
+    if !allow_remote {
+        h.insert(CONTENT_SECURITY_POLICY, policy.parse().unwrap());
+    }
     h.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
@@ -93,6 +106,27 @@ async fn resource(
             error!(%path,%e,"render failed");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
+        // Preserve XML semantics (CDATA styles and self-closing tags). Fall
+        // back to HTML for mislabeled or malformed XHTML in older books.
+        if file.mime == "application/xhtml+xml"
+            && roxmltree::Document::parse_with_options(
+                &content,
+                roxmltree::ParsingOptions {
+                    allow_dtd: true,
+                    ..Default::default()
+                },
+            )
+            .is_ok_and(|doc| {
+                doc.root_element()
+                    .has_tag_name(("http://www.w3.org/1999/xhtml", "html"))
+            })
+        {
+            return Ok((
+                [(CONTENT_TYPE, "application/xhtml+xml; charset=utf-8")],
+                content,
+            )
+                .into_response());
+        }
         if file.html() {
             return Ok(Html(content).into_response());
         }
