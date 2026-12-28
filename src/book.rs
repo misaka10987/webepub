@@ -48,14 +48,14 @@ fn xml<'a>(files: &'a HashMap<String, Resource>, path: &str) -> Result<Document<
         .get(path)
         .with_context(|| format!("missing {path}"))?
         .data;
-    Ok(Document::parse_with_options(
+    Document::parse_with_options(
         std::str::from_utf8(data)?,
         roxmltree::ParsingOptions {
             allow_dtd: true,
             ..Default::default()
         },
     )
-    .with_context(|| format!("invalid XML in {path}"))?)
+    .with_context(|| format!("invalid XML in {path}"))
 }
 fn label(node: Node) -> String {
     node.descendants()
