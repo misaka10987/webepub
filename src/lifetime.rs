@@ -61,7 +61,7 @@ impl Activity {
         if !response
             .headers()
             .get(CONTENT_TYPE)
-            .is_some_and(|v| v.as_bytes().starts_with(b"text/html"))
+            .is_some_and(|v| v == "text/html; charset=utf-8")
         {
             return String::new();
         }
@@ -86,5 +86,36 @@ addEventListener('pagehide', event => {{
         self.pages.lock().unwrap().insert(id.clone());
         self.request();
         format!("script-src 'nonce-{id}'; connect-src 'self';")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::time::{advance, sleep};
+
+    #[tokio::test(start_paused = true)]
+    async fn wait_for_last_tab_and_cancel_on_navigation() {
+        let activity = Activity::new(Some(Duration::from_secs(3600)));
+        activity
+            .pages
+            .lock()
+            .unwrap()
+            .extend(["one".into(), "two".into()]);
+        let exit = tokio::spawn(activity.clone().shutdown());
+        activity.leave("one");
+        sleep(Duration::from_secs(20)).await;
+        assert!(!exit.is_finished());
+        activity.leave("two");
+        sleep(Duration::from_secs(10)).await;
+        activity.request();
+        sleep(Duration::from_secs(20)).await;
+        assert!(!exit.is_finished());
+        activity.pages.lock().unwrap().insert("three".into());
+        activity.leave("three");
+        tokio::task::yield_now().await;
+        advance(Duration::from_secs(16)).await;
+        tokio::task::yield_now().await;
+        assert!(exit.is_finished());
     }
 }

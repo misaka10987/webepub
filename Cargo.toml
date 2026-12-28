@@ -23,3 +23,6 @@ humantime = "2"
 regex = "1"
 http-range-header = "0.4"
 uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
