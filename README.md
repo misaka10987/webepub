@@ -23,12 +23,3 @@ webepub --browser --auto-close "${path-to-book}.epub"
 ## 支持范围
 
 读取 EPUB 2 NCX 和 EPUB 3 导航文档，目录不可用时按 OPF 阅读顺序生成链接。书内文件在内存中解压，总量上限 512 MiB。文本使用 UTF-8。适合普通无 DRM 的 XHTML 书籍，不处理加密、字体混淆或固定版式分页。默认的浏览器内容安全策略限制书内脚本与远程资源，外部网页链接可以点击打开。
-
-## 开发检查
-
-```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test --locked
-desktop-file-validate packaging/webepub.desktop
-```

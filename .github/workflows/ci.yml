@@ -17,8 +17,17 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build
+      - name: cargo fmt
+        run: cargo fmt --check
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: cargo build
         run: cargo build --verbose
+      
+      - name: desktop-file-validate
+        run: desktop-file-validate resource/linux/webepub.desktop
 
   test:
     runs-on: ubuntu-latest
@@ -29,5 +38,5 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Test
+      - name: cargo test
         run: cargo test --verbose
