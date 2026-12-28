@@ -1,10 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=webepub
-Comment=Read an EPUB in your browser
-Comment[zh_CN]=在浏览器中阅读 EPUB 电子书
+Comment=Serve .epub on HTTP
 Exec=webepub --browser --auto-close -- %f
-Icon=application-epub+zip
+Icon=webepub
 Terminal=false
 Categories=Office;Viewer;
 MimeType=application/epub+zip;
