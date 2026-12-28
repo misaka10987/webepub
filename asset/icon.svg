@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>webepub</title>
+  <defs>
+    <linearGradient id="paper" x2=".35" y2="1">
+      <stop stop-color="#97e753"/>
+      <stop offset=".48" stop-color="#26bf69"/>
+      <stop offset="1" stop-color="#00815e"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".65" y2="1">
+      <stop stop-color="#edffbf"/>
+      <stop offset="1" stop-color="#87f2ac"/>
+    </linearGradient>
+    <linearGradient id="badge" x2=".75" y2="1">
+      <stop stop-color="#149c85"/>
+      <stop offset=".52" stop-color="#00725e"/>
+      <stop offset="1" stop-color="#004441"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-40%" width="160%" height="200%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <path fill="url(#paper)" d="M83 10H184L240 66V226Q240 246 220 246H83Q63 246 63 226V30Q63 10 83 10Z"/>
+  <path fill="#006647" opacity=".22" d="M185 50L240 66V119L189 68Z"/>
+  <path fill="url(#fold)" d="M184 10V50Q184 66 200 66H240Z"/>
+  <path fill="white" transform="translate(145 83) rotate(-45)"
+        d="M-32-36H32A4 4 0 0 1 36-32V7.2H-7.2V-7.2H21.6V-21.6H-21.6V21.6H36V32A4 4 0 0 1 32 36H-32A4 4 0 0 1-36 32V-32A4 4 0 0 1-32-36Z"/>
+  <rect x="13" y="150" width="177" height="82" rx="16" fill="#002d29" opacity=".38" filter="url(#shadow)"/>
+  <rect x="12" y="144" width="177" height="82" rx="16" fill="url(#badge)"/>
+  <path fill="white" fill-rule="evenodd" d="
+    M25 163H36L43 194L51 163H61L69 194L76 163H87L75 207H64L56 178L48 207H37Z
+    M92 163H123V172H103V180H121V189H103V198H124V207H92Z
+    M132 163H151Q167 163 167 174Q167 181 160 184Q169 186 169 194Q169 207 152 207H132Z
+    M143 171V181H150Q156 181 156 176Q156 171 150 171Z
+    M143 189V199H151Q158 199 158 194Q158 189 151 189Z"/>
+</svg>
