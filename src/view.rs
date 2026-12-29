@@ -43,9 +43,11 @@ fn header(print: bool, key: &str) -> String {
         esc(key)
     )
 }
+const FAVICON: &str = r#"<link rel="icon" type="image/svg+xml" href="/favicon.svg" />"#;
+
 fn page(title: &str, key: &str, body: &str) -> String {
     ui(&format!(
-        r#"<!doctype html><html lang="{LANG}"><head><meta charset="utf-8"><title>{}</title></head><body style="margin:2em">{}<main><h1>{}</h1>{body}</main></body></html>"#,
+        r#"<!doctype html><html lang="{LANG}"><head><meta charset="utf-8">{FAVICON}<title>{}</title></head><body style="margin:2em">{}<main><h1>{}</h1>{body}</main></body></html>"#,
         esc(title),
         header(false, key),
         esc(title)
@@ -220,13 +222,19 @@ pub fn document(book: &Book, path: &str, print: bool) -> Result<String> {
     Ok(rewrite_str(
         &source,
         Settings {
-            element_content_handlers: vec![element!("body", |el| {
-                let style = el.get_attribute("style").unwrap_or_default();
-                el.set_attribute("style", &format!("{style};margin:2em"))?;
-                el.prepend(&top, ContentType::Html);
-                el.append(&bottom, ContentType::Html);
-                Ok(())
-            })],
+            element_content_handlers: vec![
+                element!("head", |el| {
+                    el.append(&ui(FAVICON), ContentType::Html);
+                    Ok(())
+                }),
+                element!("body", |el| {
+                    let style = el.get_attribute("style").unwrap_or_default();
+                    el.set_attribute("style", &format!("{style};margin:2em"))?;
+                    el.prepend(&top, ContentType::Html);
+                    el.append(&bottom, ContentType::Html);
+                    Ok(())
+                }),
+            ],
             ..Settings::default()
         },
     )?)
