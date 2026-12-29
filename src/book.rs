@@ -114,7 +114,7 @@ impl Book {
             if file.is_dir() {
                 continue;
             }
-            let name = file.name().to_owned();
+            let name = file.name()?.to_string();
             let mut data = Vec::new();
             file.take(remaining + 1).read_to_end(&mut data)?;
             remaining = remaining

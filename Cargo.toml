@@ -17,18 +17,18 @@ clap = { version = "4", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
-zip = { version = "4", default-features = false, features = ["deflate"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 roxmltree = "0.21"
 url = "2"
 percent-encoding = "2"
 mime_guess = "2"
-html-escape = "0.2"
-lol_html = "2"
-scraper = "0.24"
+html-escape = "0.3.1"
+lol_html = "3.0.3"
+scraper = "0.29.0"
 serde = { version = "1", features = ["derive"] }
 humantime = "2"
 regex = "1"
-http-range-header = "0.4"
+http-range-header = "1.1.0"
 uuid = { version = "1", features = ["v4"] }
 ferrous-opencc = { version = "0.4", default-features = false, features = [
     "t2s-conversion",

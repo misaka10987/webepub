@@ -12,24 +12,21 @@ use std::sync::LazyLock;
 
 // Only run this on our own markup. Publisher elements keep their attributes.
 fn ui(markup: &str) -> String {
-    rewrite_str(
-        markup,
-        Settings {
-            element_content_handlers: vec![element!("*", |el| {
-                el.set_attribute("data-webepub", "")?;
-                if !el.has_attribute("id") && !el.has_attribute("class") {
-                    el.set_attribute("class", &format!("webepub-{}", el.tag_name()))?;
-                }
-                Ok(())
-            })],
-            ..Settings::default()
-        },
-    )
-    .expect("static UI attributes")
+    let setting = Settings::default().append_element_content_handler(element!("*", |el| {
+        el.set_attribute("data-webepub", "")?;
+        if !el.has_attribute("id") && !el.has_attribute("class") {
+            el.set_attribute("class", &format!("webepub-{}", el.tag_name()))?;
+        }
+        Ok(())
+    }));
+
+    rewrite_str(markup, setting).expect("static UI attributes")
 }
+
 fn link(path: &str, text: &str) -> String {
     format!(r#"<a href="{}">{}</a>"#, esc(path), esc(text))
 }
+
 fn header(print: bool, key: &str) -> String {
     let home = link("/", HOME);
     let print = if print {
@@ -43,6 +40,7 @@ fn header(print: bool, key: &str) -> String {
         esc(key)
     )
 }
+
 const FAVICON: &str = r#"<link rel="icon" type="image/svg+xml" href="/favicon.svg" />"#;
 
 fn page(title: &str, key: &str, body: &str) -> String {
@@ -157,47 +155,45 @@ pub fn css(text: &str) -> String {
         LazyLock::new(|| Regex::new(r#"(?i)(url\(\s*['"]?|@import\s+['"])/([^/])"#).unwrap());
     ROOT.replace_all(text, "${1}/book/$2").into_owned()
 }
+
 fn rewrite_links(source: &str) -> Result<String> {
     static SRCSET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(^|,\s*)/([^/])").unwrap());
-    Ok(rewrite_str(
-        source,
-        Settings {
-            element_content_handlers: vec![
-                element!("*", |el| {
-                    for attr in [
-                        "href",
-                        "src",
-                        "poster",
-                        "data",
-                        "xlink:href",
-                        "action",
-                        "background",
-                    ] {
-                        if let Some(v) = el.get_attribute(attr)
-                            && v.starts_with('/')
-                            && !v.starts_with("//")
-                        {
-                            el.set_attribute(attr, &format!("/book{v}"))?;
-                        }
-                    }
-                    if let Some(v) = el.get_attribute("srcset") {
-                        el.set_attribute("srcset", &SRCSET.replace_all(&v, "${1}/book/$2"))?;
-                    }
-                    if let Some(v) = el.get_attribute("style") {
-                        el.set_attribute("style", &css(&v))?;
-                    }
-                    Ok(())
-                }),
-                lol_html::text!("style", |chunk| {
-                    let replacement = css(chunk.as_str());
-                    chunk.replace(&replacement, ContentType::Html);
-                    Ok(())
-                }),
-            ],
-            ..Settings::default()
-        },
-    )?)
+
+    let setting = Settings::default()
+        .append_element_content_handler(element!("*", |el| {
+            for attr in [
+                "href",
+                "src",
+                "poster",
+                "data",
+                "xlink:href",
+                "action",
+                "background",
+            ] {
+                if let Some(v) = el.get_attribute(attr)
+                    && v.starts_with('/')
+                    && !v.starts_with("//")
+                {
+                    el.set_attribute(attr, &format!("/book{v}"))?;
+                }
+            }
+            if let Some(v) = el.get_attribute("srcset") {
+                el.set_attribute("srcset", &SRCSET.replace_all(&v, "${1}/book/$2"))?;
+            }
+            if let Some(v) = el.get_attribute("style") {
+                el.set_attribute("style", &css(&v))?;
+            }
+            Ok(())
+        }))
+        .append_element_content_handler(lol_html::text!("style", |chunk| {
+            let replacement = css(chunk.as_str());
+            chunk.replace(&replacement, ContentType::Html);
+            Ok(())
+        }));
+
+    Ok(rewrite_str(source, setting)?)
 }
+
 pub fn document(book: &Book, path: &str, print: bool) -> Result<String> {
     let source = rewrite_links(std::str::from_utf8(&book.files[path].data)?)?;
     if print || !book.files[path].html() {
@@ -219,23 +215,19 @@ pub fn document(book: &Book, path: &str, print: bool) -> Result<String> {
     let bottom = ui(&format!(
         r#"<hr /><nav id="webepub-navigation" style="display:flex">{links}</nav>"#
     ));
-    Ok(rewrite_str(
-        &source,
-        Settings {
-            element_content_handlers: vec![
-                element!("head", |el| {
-                    el.append(&ui(FAVICON), ContentType::Html);
-                    Ok(())
-                }),
-                element!("body", |el| {
-                    let style = el.get_attribute("style").unwrap_or_default();
-                    el.set_attribute("style", &format!("{style};margin:2em"))?;
-                    el.prepend(&top, ContentType::Html);
-                    el.append(&bottom, ContentType::Html);
-                    Ok(())
-                }),
-            ],
-            ..Settings::default()
-        },
-    )?)
+
+    let setting = Settings::default()
+        .append_element_content_handler(element!("head", |el| {
+            el.append(&ui(FAVICON), ContentType::Html);
+            Ok(())
+        }))
+        .append_element_content_handler(element!("body", |el| {
+            let style = el.get_attribute("style").unwrap_or_default();
+            el.set_attribute("style", &format!("{style};margin:2em"))?;
+            el.prepend(&top, ContentType::Html);
+            el.append(&bottom, ContentType::Html);
+            Ok(())
+        }));
+
+    Ok(rewrite_str(&source, setting)?)
 }
