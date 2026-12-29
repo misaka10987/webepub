@@ -37,6 +37,15 @@ pub fn router(
             "/",
             get(|State(r): State<Shared>| async move { Html(r.index.clone()) }),
         )
+        .route(
+            "/favicon.svg",
+            get(|| async {
+                (
+                    [(CONTENT_TYPE, "image/svg+xml")],
+                    include_str!("../asset/icon.svg"),
+                )
+            }),
+        )
         .route("/search", get(search))
         .route("/book/{*path}", get(resource))
         .route("/_alive", get(|| async { StatusCode::NO_CONTENT }))

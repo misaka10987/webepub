@@ -112,6 +112,7 @@ fn epub3_reader() {
     let server = Server::start(false, &[]);
     let home = server.get("/");
     for expected in [
+        r#"href="/favicon.svg""#,
         "新目录",
         "张三",
         "版权",
@@ -121,8 +122,12 @@ fn epub3_reader() {
     ] {
         assert!(home.contains(expected), "{home}");
     }
+    let icon = server.get("/favicon.svg");
+    assert!(icon.contains("content-type: image/svg+xml"));
+    assert!(icon.ends_with(include_str!("../asset/icon.svg")));
     let page = server.get("/book/OPS/one%201.xhtml");
     for expected in [
+        r#"href="/favicon.svg""#,
         "下一章",
         "/book/image.png",
         "https://example.org/",
