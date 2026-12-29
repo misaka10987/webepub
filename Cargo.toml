@@ -5,7 +5,6 @@ edition = "2024"
 authors = ["misaka10987 <misaka10987@outlook.com>"]
 description = "Serve .epub on HTTP"
 documentation = "https://github.com/misaka10987/webepub"
-homepage = "https://github.com/misaka10987/webepub"
 repository = "https://github.com/misaka10987/webepub"
 readme = "README.md"
 keywords = ["epub", "http", "server"]
